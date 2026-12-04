@@ -2,7 +2,7 @@ import React from 'react';
 import { useSchedule } from '../../context/ScheduleContext';
 import { computeTextShadow, getFormattedCurrentDate, hexToRgba } from '../../utils/styleEngine';
 
-export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader }) {
+export default function WallpaperHeader() {
   const { appSettings } = useSchedule();
 
   if (appSettings.showHeader === false) return null;
@@ -19,37 +19,40 @@ export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader })
   const shadowStrong = computeTextShadow(appSettings.textShadowIntensity ?? 50, true);
   const dateLabel = (appSettings.dateLabelText || '').trim() || getFormattedCurrentDate();
 
+  const classSize = appSettings.headerClassSize ?? 30;
+  const schedSize = appSettings.headerScheduleSize ?? 84;
+  const semSize = appSettings.headerSemesterSize ?? 7.5;
+  const semSpacing = appSettings.semesterLetterSpacing ?? 6;
+
+  // Fixed proportional classic lockup offsets so "CLASS" stays nested inside the cursive "S"
+  // and "2ND SEMESTER ..." sits tightly and symmetrically centered just beneath the bottom loop.
+  const nestedMarginLeft = isClassicScript && align === 'center' ? Math.round(schedSize * 0.476) : 0;
+  const nestedMarginBottom = isClassicScript ? -Math.round(schedSize * 0.345) : 2;
+  const semesterMarginTop = isClassicScript ? -Math.round(schedSize * 0.05) : 6;
+
   return (
     <div
-      className={`schedule-header interactive-draggable ${isDraggingHeader ? 'is-element-dragging' : ''}`}
-      onMouseDown={onHeaderDragStart}
-      onTouchStart={onHeaderDragStart}
+      className="schedule-header"
       style={{
         paddingTop: `${appSettings.headerTopOffset ?? 190}px`,
         marginBottom: `${appSettings.headerGap ?? 14}px`,
         alignItems,
         textAlign: align,
-        transform: `translateX(${appSettings.headerOffsetX ?? 0}px)`,
       }}
     >
-      {/* Preview-only drag badge (automatically stripped on export via data-export-ignore) */}
-      <div className="header-drag-pill" data-export-ignore="true">
-        <i className="fa-solid fa-arrows-up-down-left-right mr-1"></i>
-        Drag Header
-      </div>
 
       {appSettings.showHeaderClass !== false && (
         <div
           className="header-class"
           style={{
             fontFamily: appSettings.headerClassFont || "'Cinzel', serif",
-            fontSize: `${appSettings.headerClassSize ?? 30}px`,
+            fontSize: `${classSize}px`,
             fontWeight: appSettings.headerFontWeight ?? 900,
             letterSpacing: `${appSettings.headerLetterSpacing ?? 12}px`,
             color: headerColor,
             textShadow: shadowSoft,
-            marginLeft: isClassicScript && align === 'center' ? '40px' : '0px',
-            marginBottom: isClassicScript ? '-28px' : '2px',
+            marginLeft: `${nestedMarginLeft}px`,
+            marginBottom: `${nestedMarginBottom}px`,
           }}
         >
           {appSettings.headerClass || 'CLASS'}
@@ -61,11 +64,12 @@ export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader })
           className="header-schedule"
           style={{
             fontFamily: appSettings.headerScheduleFont || "'Great Vibes', cursive",
-            fontSize: `${appSettings.headerScheduleSize ?? 84}px`,
+            fontSize: `${schedSize}px`,
             fontWeight: isClassicScript ? 500 : Math.min(800, appSettings.headerFontWeight ?? 700),
             color: headerColor,
             textShadow: shadowStrong,
             justifyContent: alignItems,
+            lineHeight: isClassicScript ? 1.02 : 1.08,
           }}
         >
           {appSettings.headerSchedule || 'Schedule'}
@@ -77,12 +81,13 @@ export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader })
           className="header-semester"
           style={{
             fontFamily: appSettings.headerSemesterFont || "'Montserrat', sans-serif",
-            fontSize: `${appSettings.headerSemesterSize ?? 7}px`,
-            letterSpacing: `${appSettings.semesterLetterSpacing ?? 6}px`,
+            fontSize: `${semSize}px`,
+            letterSpacing: `${semSpacing}px`,
             color: semesterColor,
             textShadow: shadowSoft,
-            marginTop: isClassicScript ? '0px' : '6px',
-            marginLeft: align === 'center' ? `${appSettings.semesterLetterSpacing ?? 6}px` : '0px',
+            marginTop: `${semesterMarginTop}px`,
+            marginLeft: '0px',
+            paddingLeft: align === 'center' ? `${semSpacing}px` : '0px',
           }}
         >
           {appSettings.headerSemester || '2ND SEMESTER AY. 2026-2027'}
@@ -92,6 +97,7 @@ export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader })
       {/* Optional Date / Day Label Capsule */}
       {appSettings.showDateLabel && (
         <div
+          data-backdrop-blur="12"
           style={{
             marginTop: '4px',
             padding: '3px 10px',
@@ -124,6 +130,7 @@ export default function WallpaperHeader({ onHeaderDragStart, isDraggingHeader })
 
       {appSettings.decorativeElement === 'glass-pill-tag' && (
         <div
+          data-backdrop-blur="10"
           style={{
             marginTop: '5px',
             padding: '2.5px 10px',

@@ -379,7 +379,7 @@ export const DEFAULT_SETTINGS = {
   timeFont: "'Plus Jakarta Sans', sans-serif",
   headerClassSize: 30,
   headerScheduleSize: 84,
-  headerSemesterSize: 7,
+  headerSemesterSize: 7.5,
   headerFontWeight: 900,
   subjectFontWeight: 700,
   timeFontWeight: 600,

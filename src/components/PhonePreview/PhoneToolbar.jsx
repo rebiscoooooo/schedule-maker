@@ -10,19 +10,21 @@ export default function PhoneToolbar() {
     <div className="w-full max-w-[380px] space-y-2 mb-2.5">
       {/* Liquid Glass Preview Controls Pill */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl border backdrop-blur-xl"
+        className="flex items-center justify-between gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border backdrop-blur-xl"
         style={{
           background: 'var(--lg-surface-solid)',
           borderColor: 'var(--lg-border)',
           boxShadow: 'var(--lg-shadow-sm), inset 0 1px 0 var(--lg-specular-top)',
         }}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <i className="fa-solid fa-mobile-screen lg-text-accent text-xs"></i>
-          <span className="text-[11px] font-semibold lg-text-secondary">1080×2412</span>
+          <span className="text-[10.5px] sm:text-[11px] font-semibold lg-text-secondary hidden min-[355px]:inline">
+            1080×2412
+          </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           {/* Quick Clock Toggle */}
           <button
             type="button"
@@ -80,7 +82,7 @@ export default function PhoneToolbar() {
       {/* Subtle Direct-Manipulation Hint */}
       <div className="flex items-center justify-center gap-2 text-[10.5px] lg-text-muted px-2">
         <i className="fa-solid fa-hand-pointer lg-text-accent text-[10px]"></i>
-        <span>Click class to edit &bull; Drag header, notes, or photo to reposition</span>
+        <span>Click class to edit &bull; Drag photo or custom notes to reposition</span>
       </div>
     </div>
   );

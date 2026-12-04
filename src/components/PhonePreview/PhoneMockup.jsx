@@ -23,11 +23,36 @@ export default function PhoneMockup() {
     totalSubjectCount,
   } = useSchedule();
 
+  const stageRef = useRef(null);
   const wallpaperAreaRef = useRef(null);
   const contentBodyRef = useRef(null);
   const cardsContainerRef = useRef(null);
 
-  // Unified drag interaction state: null | { type: 'photo' | 'header' | 'cards' | 'element', id?, startX, startY, initA, initB }
+  // Dynamically fit 380x824 phone mockup to any container width (320px iPhone SE up to 4K Desktop)
+  const [stageWidth, setStageWidth] = useState(420);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setStageWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  const userScale = (appSettings.previewScale || 100) / 100;
+  const fitScale = Math.min(1, Math.max(0.58, (stageWidth - 6) / 380));
+  const effectiveScale = Math.min(userScale, fitScale);
+
+  // Unified drag interaction state: null | { type: 'photo' | 'cards' | 'element', id?, startX, startY, initA, initB }
   const [dragMode, setDragMode] = useState(null);
   const dragRef = useRef(null);
 
@@ -46,11 +71,12 @@ export default function PhoneMockup() {
 
     const timer = setTimeout(() => {
       if (!contentBodyRef.current || !cardsContainerRef.current) return;
-      const availableHeight = bodyEl.clientHeight - Math.max(0, offsetY);
+      const padBottom = parseFloat(window.getComputedStyle(bodyEl).paddingBottom) || 0;
+      const availableHeight = bodyEl.clientHeight - padBottom - Math.max(0, offsetY);
       const contentHeight = cardsEl.scrollHeight;
 
       if (contentHeight > availableHeight && availableHeight > 80) {
-        const scaleRatio = Math.max(0.55, Math.min(1, (availableHeight / contentHeight) * 0.96));
+        const scaleRatio = Math.max(0.55, Math.min(1, (availableHeight / contentHeight) * 0.98));
         cardsEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scaleRatio})`;
       } else {
         cardsEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(1)`;
@@ -74,15 +100,22 @@ export default function PhoneMockup() {
     appSettings.headerSemester,
     appSettings.headerClassSize,
     appSettings.headerScheduleSize,
+    appSettings.headerSemesterSize,
+    appSettings.headerFontWeight,
     appSettings.headerTopOffset,
     appSettings.headerGap,
+    appSettings.cardPaddingX,
     appSettings.cardPaddingY,
     appSettings.cardSpacing,
+    appSettings.cardBorderThickness,
+    appSettings.cardsWidthPercent,
     appSettings.cardLayout,
     appSettings.scheduleLayout,
     appSettings.subjectFontSize,
     appSettings.timeFontSize,
+    appSettings.roomFontSize,
     appSettings.showDateLabel,
+    appSettings.showDayBadgeCount,
     appSettings.decorativeElement,
     appSettings.previewScale,
     triggerAutoAdjust,
@@ -100,13 +133,12 @@ export default function PhoneMockup() {
     return { clientX: e.clientX, clientY: e.clientY };
   };
 
-  // Start dragging background photo
+  // Start dragging background photo (header is locked & non-draggable to prevent misalignment)
   const handlePhotoDragStart = (e) => {
     if (!showCustomPhoto) return;
     if (
       e.target.closest('.class-row') ||
       e.target.closest('.day-title') ||
-      e.target.closest('.schedule-header') ||
       e.target.closest('.custom-wallpaper-element') ||
       e.target.closest('.cards-drag-handle')
     ) {
@@ -121,20 +153,6 @@ export default function PhoneMockup() {
       initB: appSettings.customBgPosY ?? 50,
     };
     setDragMode('photo');
-  };
-
-  // Start dragging Schedule Header
-  const handleHeaderDragStart = (e) => {
-    e.stopPropagation();
-    const { clientX, clientY } = getPointerCoords(e);
-    dragRef.current = {
-      type: 'header',
-      startX: clientX,
-      startY: clientY,
-      initA: appSettings.headerOffsetX ?? 0,
-      initB: appSettings.headerTopOffset ?? 190,
-    };
-    setDragMode('header');
   };
 
   // Start dragging Cards Container vertical offset
@@ -169,7 +187,7 @@ export default function PhoneMockup() {
   useEffect(() => {
     if (!dragMode) return;
 
-    const scaleFactor = (appSettings.previewScale || 100) / 100;
+    const scaleFactor = effectiveScale || 1;
 
     const handleMove = (e) => {
       const state = dragRef.current;
@@ -182,10 +200,6 @@ export default function PhoneMockup() {
         const nextX = Math.max(0, Math.min(100, Math.round(state.initA - dx * 0.32)));
         const nextY = Math.max(0, Math.min(100, Math.round(state.initB - dy * 0.26)));
         updateSettings({ customBgPosX: nextX, customBgPosY: nextY });
-      } else if (state.type === 'header') {
-        const nextX = Math.max(-80, Math.min(80, Math.round(state.initA + dx)));
-        const nextTop = Math.max(36, Math.min(280, Math.round(state.initB + dy)));
-        updateSettings({ headerOffsetX: nextX, headerTopOffset: nextTop });
       } else if (state.type === 'cards') {
         const nextY = Math.max(-80, Math.min(160, Math.round(state.initB + dy)));
         updateSettings({ cardsOffsetY: nextY });
@@ -215,7 +229,7 @@ export default function PhoneMockup() {
       window.removeEventListener('touchmove', handleMove);
       window.removeEventListener('touchend', handleEnd);
     };
-  }, [dragMode, appSettings.previewScale, updateSettings, updateCustomElement]);
+  }, [dragMode, effectiveScale, updateSettings, updateCustomElement]);
 
   // Compute wallpaper layers
   const bgInlineStyle = computeWallpaperBackgroundStyle(appSettings, activeCustomTheme);
@@ -239,10 +253,29 @@ export default function PhoneMockup() {
   const nonPhotoFilter =
     !showCustomPhoto && photoFilter !== 'none' ? photoFilter : undefined;
 
+  const scaledStageHeight = Math.ceil(824 * effectiveScale) + 14;
+
   return (
-    <div className="phone-stage">
-      <div className={`phone-wrapper ${scaleClass}`}>
-        <div className="phone-mockup">
+    <div ref={stageRef} className="phone-stage">
+      <div
+        className="phone-scale-box"
+        style={{
+          height: `${scaledStageHeight}px`,
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'flex-start',
+          overflow: 'visible',
+        }}
+      >
+        <div
+          className={`phone-wrapper ${scaleClass}`}
+          style={{
+            transform: `scale(${effectiveScale})`,
+            transformOrigin: 'top center',
+          }}
+        >
+          <div className="phone-mockup">
           {/* Dynamic Island (Preview hardware frame — excluded from export) */}
           <div className={`phone-notch ${islandClass}`} aria-hidden="true">
             <div className="notch-sensor"></div>
@@ -295,7 +328,7 @@ export default function PhoneMockup() {
           <div
             id="wallpaper-area"
             ref={wallpaperAreaRef}
-            className={`${themeClass} ${showCustomPhoto ? 'is-draggable' : ''} ${
+            className={`wallpaper-canvas-root ${themeClass} ${showCustomPhoto ? 'is-draggable' : ''} ${
               dragMode === 'photo' ? 'is-dragging' : ''
             }`}
             onMouseDown={handlePhotoDragStart}
@@ -324,7 +357,7 @@ export default function PhoneMockup() {
                   id="wallpaper-custom-bg"
                   className="wallpaper-bg-image"
                   style={{
-                    backgroundImage: `url(${appSettings.customBg})`,
+                    backgroundImage: `url("${appSettings.customBg}")`,
                     backgroundSize: 'cover',
                     backgroundPosition: `${photoPosX}% ${photoPosY}%`,
                     backgroundRepeat: 'no-repeat',
@@ -410,11 +443,8 @@ export default function PhoneMockup() {
               />
             )}
 
-            {/* Schedule Header (Directly draggable) */}
-            <WallpaperHeader
-              onHeaderDragStart={handleHeaderDragStart}
-              isDraggingHeader={dragMode === 'header'}
-            />
+            {/* Schedule Header (Fixed & Centered — non-draggable to prevent misalignment) */}
+            <WallpaperHeader />
 
             {/* Content Body with Liquid Glass Day Cards */}
             <div ref={contentBodyRef} className="content-body">
@@ -451,6 +481,7 @@ export default function PhoneMockup() {
                 <div
                   key={el.id}
                   className="custom-wallpaper-element"
+                  data-backdrop-blur={bgAlpha > 0 ? '14' : undefined}
                   onMouseDown={(e) => handleCustomElDragStart(e, el)}
                   onTouchStart={(e) => handleCustomElDragStart(e, el)}
                   style={{
@@ -477,6 +508,7 @@ export default function PhoneMockup() {
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
       </div>

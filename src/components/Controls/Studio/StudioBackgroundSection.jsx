@@ -18,14 +18,28 @@ const RADIAL_POSITIONS = [
   { label: 'Top Right', value: '80% 20%' },
 ];
 
+const IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,image/*';
+
+const FULL_COVER_FILE_INPUT_STYLE = {
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  opacity: 0,
+  cursor: 'pointer',
+  zIndex: 2,
+  fontSize: 0,
+};
+
 export default function StudioBackgroundSection() {
   const { appSettings, updateSettings, resetSetting, resetSection, showToast } = useSchedule();
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const bgMode = appSettings.bgMode || (appSettings.customBg ? 'photo' : 'theme');
 
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
+  const processPhotoFile = async (file) => {
     if (!file) return;
     setIsProcessingPhoto(true);
     try {
@@ -38,11 +52,33 @@ export default function StudioBackgroundSection() {
       showToast('Wallpaper photo loaded! Drag directly on the phone preview to pan.', 'success');
     } catch (err) {
       console.error('Photo upload error:', err);
-      showToast('Unable to load image. Please try another photo.', 'danger');
+      const msg =
+        err?.code === 'UNSUPPORTED_HEIC'
+          ? err.message
+          : 'Unable to load image. Please try a JPG, PNG, or WEBP photo.';
+      showToast(msg, 'danger');
     } finally {
       setIsProcessingPhoto(false);
-      e.target.value = '';
     }
+  };
+
+  const handlePhotoUpload = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    await processPhotoFile(file);
+    try {
+      input.value = '';
+    } catch {
+      // Ignore reset errors in older WebViews
+    }
+  };
+
+  const handlePhotoDrop = async (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await processPhotoFile(file);
   };
 
   const handleRemovePhoto = () => {
@@ -200,26 +236,40 @@ export default function StudioBackgroundSection() {
         {bgMode === 'photo' && (
           <div className="space-y-3 pt-1">
             {!appSettings.customBg ? (
-              <label className="dropzone-box flex flex-col items-center justify-center group py-5">
+              <div
+                className={`dropzone-box relative overflow-hidden flex flex-col items-center justify-center group py-5 ${
+                  isDragOver ? 'border-sky-400 bg-sky-500/10' : ''
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handlePhotoDrop}
+              >
                 <i
                   className={`fa-solid ${
                     isProcessingPhoto ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'
-                  } text-2xl lg-text-accent mb-1.5`}
+                  } text-2xl lg-text-accent mb-1.5 pointer-events-none`}
                 ></i>
-                <span className="text-xs font-semibold lg-text-primary">
+                <span className="text-xs font-semibold lg-text-primary pointer-events-none">
                   {isProcessingPhoto ? 'Optimizing Wallpaper Photo...' : 'Upload Wallpaper Photo'}
                 </span>
-                <span className="text-[10.5px] lg-text-muted mt-0.5">
-                  JPG, PNG, WEBP &bull; Drag on phone to position
+                <span className="text-[10.5px] lg-text-muted mt-0.5 pointer-events-none">
+                  JPG, PNG, WEBP &bull; Tap or drop photo here
                 </span>
                 <input
                   type="file"
                   id="customBgUpload"
-                  accept="image/*"
-                  className="hidden"
+                  accept={IMAGE_ACCEPT}
+                  aria-label="Upload wallpaper photo"
+                  style={FULL_COVER_FILE_INPUT_STYLE}
+                  onClick={(e) => {
+                    e.target.value = '';
+                  }}
                   onChange={handlePhotoUpload}
                 />
-              </label>
+              </div>
             ) : (
               <div className="space-y-3.5">
                 <div
@@ -241,17 +291,23 @@ export default function StudioBackgroundSection() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <label className="lg-btn lg-btn-glass text-[11px] py-1.5 px-2.5 cursor-pointer">
-                      <i className="fa-solid fa-arrows-rotate lg-text-accent"></i>
-                      <span>Replace</span>
+                    <div className="lg-btn lg-btn-glass relative overflow-hidden text-[11px] py-1.5 px-2.5 cursor-pointer">
+                      <i className="fa-solid fa-arrows-rotate lg-text-accent pointer-events-none"></i>
+                      <span className="pointer-events-none">
+                        {isProcessingPhoto ? 'Loading...' : 'Replace'}
+                      </span>
                       <input
                         type="file"
                         id="customBgUploadReplace"
-                        accept="image/*"
-                        className="hidden"
+                        accept={IMAGE_ACCEPT}
+                        aria-label="Replace wallpaper photo"
+                        style={FULL_COVER_FILE_INPUT_STYLE}
+                        onClick={(e) => {
+                          e.target.value = '';
+                        }}
                         onChange={handlePhotoUpload}
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       onClick={handleRemovePhoto}

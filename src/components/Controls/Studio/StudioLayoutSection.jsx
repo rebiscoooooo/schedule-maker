@@ -33,7 +33,7 @@ export default function StudioLayoutSection() {
       {/* Header Elements & Texts */}
       <StudioAccordion
         title="Lock Screen Header & Title"
-        subtitle="Toggle visibility, edit text, or drag header directly in preview"
+        subtitle="Toggle visibility, edit header text, and adjust vertical spacing"
         icon="fa-solid fa-wand-magic-sparkles"
         defaultOpen={true}
         onReset={() => resetSection('layout')}
@@ -110,7 +110,7 @@ export default function StudioLayoutSection() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <StudioSlider
                 label="Header Top Pos"
                 value={appSettings.headerTopOffset ?? 190}
@@ -121,17 +121,6 @@ export default function StudioLayoutSection() {
                 unit="px"
                 onChange={(v) => updateSettings({ headerTopOffset: v })}
                 onReset={() => resetSetting('headerTopOffset')}
-              />
-              <StudioSlider
-                label="Header Shift X"
-                value={appSettings.headerOffsetX ?? 0}
-                defaultValue={0}
-                min={-80}
-                max={80}
-                step={2}
-                unit="px"
-                onChange={(v) => updateSettings({ headerOffsetX: v })}
-                onReset={() => resetSetting('headerOffsetX')}
               />
               <StudioSlider
                 label="Header Spacing"

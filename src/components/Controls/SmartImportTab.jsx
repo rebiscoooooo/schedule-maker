@@ -8,6 +8,20 @@ import {
 } from '../../utils/importer';
 import { StudioToggle } from '../UI/StudioControls';
 
+const FULL_COVER_INPUT_STYLE = {
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  opacity: 0,
+  cursor: 'pointer',
+  zIndex: 2,
+  fontSize: 0,
+};
+
+const IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,image/*';
+
 export default function SmartImportTab() {
   const { importClasses, setOcrModal, showToast, updateSettings } = useSchedule();
   const [rawText, setRawText] = useState('');
@@ -138,41 +152,69 @@ export default function SmartImportTab() {
 
       {/* Upload Dropzones */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="dropzone-box flex flex-col items-center justify-center group py-5">
+        <div
+          className="dropzone-box relative overflow-hidden flex flex-col items-center justify-center group py-5"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const file = e.dataTransfer?.files?.[0];
+            if (file) handlePdfUpload({ target: { files: [file], value: '' } });
+          }}
+        >
           <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center mb-2.5 transition-transform group-hover:scale-105"
+            className="w-11 h-11 rounded-2xl flex items-center justify-center mb-2.5 transition-transform group-hover:scale-105 pointer-events-none"
             style={{ background: 'rgba(244, 63, 94, 0.14)', border: '1px solid rgba(244, 63, 94, 0.28)' }}
           >
             <i className="fa-solid fa-file-pdf text-xl text-rose-400"></i>
           </div>
-          <span className="text-xs font-bold lg-text-primary">Upload COR / PDF</span>
-          <span className="text-[11px] lg-text-muted mt-0.5">Exact coordinate table extraction</span>
+          <span className="text-xs font-bold lg-text-primary pointer-events-none">Upload COR / PDF</span>
+          <span className="text-[11px] lg-text-muted mt-0.5 pointer-events-none">
+            Exact coordinate table extraction
+          </span>
           <input
             type="file"
             id="pdfUpload"
-            accept="application/pdf"
-            className="hidden"
+            accept=".pdf,application/pdf"
+            aria-label="Upload COR or PDF schedule"
+            style={FULL_COVER_INPUT_STYLE}
+            onClick={(e) => {
+              e.target.value = '';
+            }}
             onChange={handlePdfUpload}
           />
-        </label>
+        </div>
 
-        <label className="dropzone-box flex flex-col items-center justify-center group py-5">
+        <div
+          className="dropzone-box relative overflow-hidden flex flex-col items-center justify-center group py-5"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const file = e.dataTransfer?.files?.[0];
+            if (file) handleImageUpload({ target: { files: [file], value: '' } });
+          }}
+        >
           <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center mb-2.5 transition-transform group-hover:scale-105"
+            className="w-11 h-11 rounded-2xl flex items-center justify-center mb-2.5 transition-transform group-hover:scale-105 pointer-events-none"
             style={{ background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.28)' }}
           >
             <i className="fa-solid fa-camera text-xl text-emerald-400"></i>
           </div>
-          <span className="text-xs font-bold lg-text-primary">Scan Image / Photo</span>
-          <span className="text-[11px] lg-text-muted mt-0.5">AI OCR (PNG, JPG, WEBP)</span>
+          <span className="text-xs font-bold lg-text-primary pointer-events-none">Scan Image / Photo</span>
+          <span className="text-[11px] lg-text-muted mt-0.5 pointer-events-none">
+            AI OCR (PNG, JPG, WEBP)
+          </span>
           <input
             type="file"
             id="imgUpload"
-            accept="image/*"
-            className="hidden"
+            accept={IMAGE_ACCEPT}
+            aria-label="Upload schedule image for OCR"
+            style={FULL_COVER_INPUT_STYLE}
+            onClick={(e) => {
+              e.target.value = '';
+            }}
             onChange={handleImageUpload}
           />
-        </label>
+        </div>
       </div>
 
       {/* Import Success Summary */}

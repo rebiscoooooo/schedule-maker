@@ -63,10 +63,10 @@ export default function App() {
             <ControlPanel />
           </section>
 
-          {/* RIGHT COLUMN: Sticky Live iPhone Preview */}
+          {/* RIGHT COLUMN: Sticky Live iPhone Preview (kept mounted offscreen in mobile Editor view so Export always works) */}
           <aside
-            className={`lg:col-span-5 xl:col-span-5 flex flex-col items-center lg:sticky lg:top-6 order-1 lg:order-2 ${
-              mobileView === 'editor' ? 'hidden lg:flex' : 'flex'
+            className={`lg:col-span-5 xl:col-span-5 flex flex-col items-center lg:sticky lg:top-6 order-1 lg:order-2 w-full ${
+              mobileView === 'editor' ? 'mobile-offscreen-preview' : ''
             }`}
           >
             <PhoneToolbar />

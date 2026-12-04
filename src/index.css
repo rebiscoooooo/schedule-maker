@@ -620,7 +620,7 @@ select.lg-input option {
 /* Toast Notification (Apple Floating Banner) */
 #toast-notification {
     position: fixed;
-    bottom: 24px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     right: 24px;
     z-index: 120;
     pointer-events: none;
@@ -635,6 +635,42 @@ select.lg-input option {
     pointer-events: auto;
 }
 
+@media (max-width: 640px) {
+    #toast-notification {
+        left: 14px;
+        right: 14px;
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        max-width: none !important;
+    }
+}
+
+/* Keep preview mounted offscreen when mobile user switches to Editor-only view so 1080x2412 Export always succeeds */
+@media (max-width: 1023px) {
+    .mobile-offscreen-preview {
+        position: fixed !important;
+        left: -12000px !important;
+        top: 0 !important;
+        width: 390px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+}
+
+/* Larger touch-friendly slider thumb on smartphones & tablets */
+@media (pointer: coarse) {
+    .lg-slider {
+        height: 8px;
+    }
+    .lg-slider::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+    }
+    .lg-slider::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+    }
+}
+
 /* Modals */
 .lg-modal-backdrop {
     position: fixed;
@@ -646,7 +682,8 @@ select.lg-input option {
     background: var(--lg-modal-backdrop);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    padding: 16px;
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     animation: modalFadeIn 0.2s ease;
 }
 
@@ -680,6 +717,7 @@ select.lg-input option {
     flex-direction: column;
     align-items: center;
     width: 100%;
+    overflow: hidden;
 }
 
 .phone-wrapper {
@@ -687,40 +725,10 @@ select.lg-input option {
     justify-content: center;
     align-items: center;
     position: relative;
-    padding: 6px 0 12px 0;
-    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    padding: 6px 0 8px 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     transform-origin: top center;
-}
-
-.phone-wrapper.scale-75 {
-    transform: scale(0.75);
-    margin-bottom: -200px;
-}
-
-.phone-wrapper.scale-85 {
-    transform: scale(0.85);
-    margin-bottom: -120px;
-}
-
-.phone-wrapper.scale-100 {
-    transform: scale(1);
-    margin-bottom: 0;
-}
-
-/* Responsive automatic fit on narrow screens so zero horizontal overflow occurs */
-@media (max-width: 440px) {
-    .phone-wrapper.scale-100 {
-        transform: scale(0.82);
-        margin-bottom: -145px;
-    }
-    .phone-wrapper.scale-85 {
-        transform: scale(0.76);
-        margin-bottom: -190px;
-    }
-    .phone-wrapper.scale-75 {
-        transform: scale(0.68);
-        margin-bottom: -255px;
-    }
+    flex-shrink: 0;
 }
 
 /* Realistic Titanium iPhone Bezel */
@@ -960,7 +968,8 @@ select.lg-input option {
 /* ==========================================================================
    WALLPAPER CAPTURE ROOT (#wallpaper-area - 360x804 -> 1080x2412 Export)
    ========================================================================== */
-#wallpaper-area {
+#wallpaper-area,
+.wallpaper-canvas-root {
     width: 360px;
     height: 804px;
     border-radius: 40px;
@@ -1185,7 +1194,7 @@ select.lg-input option {
 }
 
 /* ==========================================================================
-   WALLPAPER HEADER (CUSTOMIZABLE & DIRECTLY DRAGGABLE)
+   WALLPAPER HEADER (FIXED & CENTERED TO PREVENT MISALIGNMENT)
    ========================================================================== */
 .schedule-header {
     padding-top: 190px;
@@ -1202,37 +1211,8 @@ select.lg-input option {
     box-sizing: border-box;
     padding-left: 16px;
     padding-right: 16px;
-}
-
-.schedule-header.interactive-draggable {
-    cursor: grab;
-}
-
-.schedule-header.interactive-draggable:active {
-    cursor: grabbing;
-}
-
-.header-drag-pill {
-    position: absolute;
-    top: -18px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 8.5px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: rgba(255, 255, 255, 0.9);
-    background: rgba(10, 132, 255, 0.85);
-    padding: 2px 8px;
-    border-radius: 999px;
-    opacity: 0;
-    transition: opacity 0.18s ease;
+    user-select: none;
     pointer-events: none;
-    white-space: nowrap;
-}
-
-.schedule-header.interactive-draggable:hover .header-drag-pill,
-.schedule-header.is-element-dragging .header-drag-pill {
-    opacity: 1;
 }
 
 .header-class {
@@ -1242,7 +1222,7 @@ select.lg-input option {
     letter-spacing: 12px;
     color: #ffffff;
     margin-left: 40px;
-    margin-bottom: -28px;
+    margin-bottom: -29px;
     z-index: 2;
     position: relative;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
@@ -1254,7 +1234,7 @@ select.lg-input option {
     font-size: 84px;
     font-weight: 500;
     color: #ffffff;
-    line-height: 1;
+    line-height: 1.02;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1267,12 +1247,13 @@ select.lg-input option {
 
 .header-semester {
     font-family: 'Montserrat', sans-serif;
-    font-size: 7px;
+    font-size: 7.5px;
     font-weight: 700;
     letter-spacing: 6px;
     color: #ffffff;
-    margin-top: 0px;
-    margin-left: 6px;
+    margin-top: -4px;
+    margin-left: 0px;
+    padding-left: 6px;
     margin-bottom: 10px;
     text-transform: uppercase;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -1549,6 +1530,7 @@ select.lg-input option {
     z-index: 6;
     transform: translate(-50%, -50%);
     cursor: grab;
+    touch-action: none;
     user-select: none;
     white-space: nowrap;
     max-width: 90%;

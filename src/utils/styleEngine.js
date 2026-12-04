@@ -191,52 +191,228 @@ export function computeTextShadow(intensity = 50, strong = false) {
 }
 
 /**
- * Downscale excessively large uploaded photos gracefully on an offscreen canvas
- * so exports stay ultra-crisp at 1080x2412 without leaking memory or blowing localStorage.
+ * Read any File/Blob cleanly as a DataURL via FileReader
  */
-export function optimizeUploadedImage(file, maxDimension = 2200) {
+function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
+    try {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const res = ev.target?.result;
+        if (typeof res === 'string' && res.length > 0) resolve(res);
+        else reject(new Error('Empty file data'));
+      };
+      reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+      reader.readAsDataURL(file);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+/**
+ * Load an image URL/DataURL into an HTMLImageElement with decode() & timeout protection
+ */
+function loadImageFromSrc(src, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('Image load timed out'));
+      }
+    }, timeoutMs);
+
+    const finish = (ok, payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (ok) resolve(payload);
+      else reject(payload);
+    };
+
+    img.onload = async () => {
       try {
-        let { width, height } = img;
-        if (width <= maxDimension && height <= maxDimension && file.size <= 2.2 * 1024 * 1024) {
-          // Small enough: read cleanly as DataURL
-          URL.revokeObjectURL(objectUrl);
-          const reader = new FileReader();
-          reader.onload = (ev) => resolve(ev.target?.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-          return;
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => {});
         }
-
-        const ratio = Math.min(maxDimension / width, maxDimension / height, 1);
-        const targetW = Math.round(width * ratio);
-        const targetH = Math.round(height * ratio);
-
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-        URL.revokeObjectURL(objectUrl);
-        resolve(dataUrl);
-      } catch (err) {
-        URL.revokeObjectURL(objectUrl);
-        reject(err);
+      } catch {
+        // Ignore decode rejection if image is already loaded
+      }
+      if ((img.naturalWidth || img.width) > 0 && (img.naturalHeight || img.height) > 0) {
+        finish(true, img);
+      } else {
+        finish(false, new Error('Decoded image has zero dimensions'));
       }
     };
-    img.onerror = (err) => {
-      URL.revokeObjectURL(objectUrl);
-      reject(err);
-    };
-    img.src = objectUrl;
+    img.onerror = () => finish(false, new Error('Browser could not decode image'));
+    img.src = src;
   });
+}
+
+/**
+ * Draw an ImageBitmap or HTMLImageElement onto an offscreen canvas, returning a valid image DataURL.
+ * Releases GPU canvas memory immediately after encoding (important on iOS Safari & low-RAM Android).
+ */
+function encodeSourceToDataUrl(source, srcW, srcH, maxDim, preferPng) {
+  const ratio = Math.min(maxDim / srcW, maxDim / srcH, 1);
+  const targetW = Math.max(1, Math.round(srcW * ratio));
+  const targetH = Math.max(1, Math.round(srcH * ratio));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+    if (!preferPng) {
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+
+    let dataUrl = '';
+    if (preferPng) {
+      const pngUrl = canvas.toDataURL('image/png');
+      // Only keep PNG if reasonably sized; otherwise use high-quality JPEG for fast exports & storage
+      if (pngUrl && pngUrl.startsWith('data:image/png') && pngUrl.length <= 2.4 * 1024 * 1024) {
+        dataUrl = pngUrl;
+      }
+    }
+    if (!dataUrl) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.91);
+    }
+    if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length < 100) {
+      throw new Error('Canvas returned empty image data');
+    }
+    return dataUrl;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+/**
+ * Cross-browser resilient photo uploader & optimizer.
+ * Handles EXIF orientation, 48MP mobile photos, strict WebViews (Messenger/FB/IG/Android),
+ * privacy browsers blocking blob: or canvas.toDataURL, and detects unsupported HEIC files.
+ */
+export async function optimizeUploadedImage(file, maxDimension = 1800) {
+  if (!file || (typeof file.size === 'number' && file.size === 0)) {
+    throw new Error('Selected file is empty.');
+  }
+
+  const fileName = (file.name || '').toLowerCase();
+  const fileType = (file.type || '').toLowerCase();
+  const isHeic =
+    fileType.includes('heic') ||
+    fileType.includes('heif') ||
+    fileName.endsWith('.heic') ||
+    fileName.endsWith('.heif');
+  const preferPng = fileType === 'image/png' || fileName.endsWith('.png');
+
+  const tryEncodeWithFallbackScale = (source, w, h) => {
+    try {
+      return encodeSourceToDataUrl(source, w, h, maxDimension, preferPng);
+    } catch {
+      // Retry at smaller dimension for low-RAM mobile browsers
+      return encodeSourceToDataUrl(source, w, h, Math.min(1280, maxDimension), false);
+    }
+  };
+
+  // Tier 1: createImageBitmap (respects EXIF orientation cleanly on iOS/Android/Desktop)
+  if (typeof createImageBitmap === 'function') {
+    let bitmap = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      if (bitmap && bitmap.width > 0 && bitmap.height > 0) {
+        return tryEncodeWithFallbackScale(bitmap, bitmap.width, bitmap.height);
+      }
+    } catch {
+      // Fall through to Tier 2
+    } finally {
+      if (bitmap && typeof bitmap.close === 'function') {
+        try {
+          bitmap.close();
+        } catch {
+          // Ignore close errors
+        }
+      }
+    }
+  }
+
+  // Tier 2: ObjectURL -> HTMLImageElement -> Canvas
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    let objectUrl = null;
+    try {
+      objectUrl = URL.createObjectURL(file);
+      const img = await loadImageFromSrc(objectUrl);
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      return tryEncodeWithFallbackScale(img, w, h);
+    } catch {
+      // Fall through to Tier 3
+    } finally {
+      if (objectUrl) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // Ignore revoke errors
+        }
+      }
+    }
+  }
+
+  // Tier 3: FileReader DataURL -> HTMLImageElement -> Canvas (works when blob: URLs are blocked)
+  let rawDataUrl = null;
+  try {
+    rawDataUrl = await readFileAsDataUrl(file);
+    // Repair missing/generic MIME in DataURL when Android/MIUI file pickers omit file.type
+    if (rawDataUrl.startsWith('data:application/octet-stream') || rawDataUrl.startsWith('data:;')) {
+      const extMime = fileName.endsWith('.png')
+        ? 'image/png'
+        : fileName.endsWith('.webp')
+        ? 'image/webp'
+        : fileName.endsWith('.gif')
+        ? 'image/gif'
+        : 'image/jpeg';
+      rawDataUrl = rawDataUrl.replace(/^data:[^;]*;/, `data:${extMime};`);
+    }
+
+    const img = await loadImageFromSrc(rawDataUrl);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    try {
+      return tryEncodeWithFallbackScale(img, w, h);
+    } catch {
+      // Tier 4: Privacy browsers blocking canvas.toDataURL (e.g. strict Brave/CanvasBlocker)
+      if (
+        rawDataUrl.startsWith('data:image/') &&
+        !rawDataUrl.startsWith('data:image/heic') &&
+        !rawDataUrl.startsWith('data:image/heif') &&
+        rawDataUrl.length <= 10 * 1024 * 1024
+      ) {
+        return rawDataUrl;
+      }
+    }
+  } catch {
+    // Fall through to clear error
+  }
+
+  if (isHeic) {
+    const err = new Error(
+      'HEIC/HEIF photos are not supported by this browser. Please select a JPG/PNG photo or take a screenshot.'
+    );
+    err.code = 'UNSUPPORTED_HEIC';
+    throw err;
+  }
+
+  throw new Error('Unable to decode image in this browser. Please try a JPG or PNG photo.');
 }
 
 /**

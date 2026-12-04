@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useSchedule } from '../../context/ScheduleContext';
-import { exportWallpaper, copyWallpaperToClipboard } from '../../utils/exportWallpaper';
+import {
+  exportWallpaper,
+  copyWallpaperToClipboard,
+  needsSaveSheetFlow,
+} from '../../utils/exportWallpaper';
 import { StudioToggle } from '../UI/StudioControls';
 
 export default function ExportBar() {
@@ -8,12 +12,22 @@ export default function ExportBar() {
   const [isExporting, setIsExporting] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
 
+  const needsSaveSheet = needsSaveSheetFlow();
+
   const handleQuickDownload = async () => {
+    // On iOS (iPhone/iPad), in-app WebViews (Messenger/FB/IG/TikTok/Android WV), and restricted
+    // mobile browsers, open the Save Sheet so Save / Share runs synchronously on user tap!
+    if (needsSaveSheet) {
+      setExportModalOpen(true);
+      return;
+    }
+
     setIsExporting(true);
     try {
       await exportWallpaper(appSettings, showToast, { formatId: 'png-hq' });
     } catch {
-      // Handled inside exportWallpaper
+      // Automatic fallback: open the Save & Preview modal so user can still save cleanly
+      setExportModalOpen(true);
     } finally {
       setIsExporting(false);
     }
@@ -60,8 +74,8 @@ export default function ExportBar() {
               </>
             ) : (
               <>
-                <i className="fa-solid fa-download"></i>
-                <span>Download 1080×2412 HD</span>
+                <i className={`fa-solid ${needsSaveSheet ? 'fa-arrow-up-from-bracket' : 'fa-download'}`}></i>
+                <span>{needsSaveSheet ? 'Save 1080×2412 Wallpaper' : 'Download 1080×2412 HD'}</span>
               </>
             )}
           </button>
@@ -97,7 +111,7 @@ export default function ExportBar() {
         </div>
 
         <p className="text-[10.5px] text-center lg-text-muted">
-          Exports at exact 1080×2412 px Retina resolution &bull; PNG &amp; JPEG quality options available
+          Exports at exact 1080×2412 px Retina resolution &bull; iPhone Photos, Android &amp; Desktop ready
         </p>
       </div>
     </div>
