@@ -11,16 +11,17 @@ export default function ControlPanel() {
   const { activeTab } = useSchedule();
 
   return (
-    <div className="glass-panel p-5 sm:p-7">
+    <div className="lg-surface p-4 sm:p-6 space-y-5">
       <ControlTabs />
 
-      {activeTab === 'manual' && <ManualEntryTab />}
-      {activeTab === 'import' && <SmartImportTab />}
-      {activeTab === 'themes' && <ThemesTab />}
-      {activeTab === 'manage' && <ManageTab />}
+      <div className="min-h-[340px]">
+        {activeTab === 'manual' && <ManualEntryTab />}
+        {activeTab === 'import' && <SmartImportTab />}
+        {activeTab === 'themes' && <ThemesTab />}
+        {activeTab === 'manage' && <ManageTab />}
+      </div>
 
       <ExportBar />
     </div>
   );
 }
-

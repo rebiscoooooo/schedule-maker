@@ -4,43 +4,30 @@ import { useSchedule } from '../../context/ScheduleContext';
 export default function ControlTabs() {
   const { activeTab, setActiveTab, totalSubjectCount } = useSchedule();
 
+  const tabs = [
+    { id: 'manual', label: 'Manual', fullLabel: 'Manual Entry', icon: 'fa-solid fa-pen-nib' },
+    { id: 'import', label: 'Import', fullLabel: 'Smart Import', icon: 'fa-solid fa-bolt' },
+    { id: 'themes', label: 'Studio', fullLabel: 'Wallpaper Studio', icon: 'fa-solid fa-wand-magic-sparkles' },
+    { id: 'manage', label: `Manage (${totalSubjectCount})`, fullLabel: `Manage (${totalSubjectCount})`, icon: 'fa-solid fa-list-check' },
+  ];
+
   return (
-    <div className="flex items-center gap-2 p-1.5 bg-slate-950/50 rounded-2xl border border-white/5 mb-6 overflow-x-auto">
-      <button
-        type="button"
-        className={`nav-tab-pill ${activeTab === 'manual' ? 'active' : ''}`}
-        onClick={() => setActiveTab('manual')}
-      >
-        <i className="fa-solid fa-pen-nib"></i>
-        <span>Manual Entry</span>
-      </button>
-      <button
-        type="button"
-        className={`nav-tab-pill ${activeTab === 'import' ? 'active' : ''}`}
-        onClick={() => setActiveTab('import')}
-      >
-        <i className="fa-solid fa-bolt-lightning text-amber-400"></i>
-        <span>Smart Import</span>
-      </button>
-      <button
-        type="button"
-        className={`nav-tab-pill ${activeTab === 'themes' ? 'active' : ''}`}
-        onClick={() => setActiveTab('themes')}
-      >
-        <i className="fa-solid fa-palette text-pink-400"></i>
-        <span>Themes & Text</span>
-      </button>
-      <button
-        type="button"
-        className={`nav-tab-pill ${activeTab === 'manage' ? 'active' : ''}`}
-        onClick={() => setActiveTab('manage')}
-      >
-        <i className="fa-solid fa-list-check text-emerald-400"></i>
-        <span>
-          Manage (<span id="total-subject-count">{totalSubjectCount}</span>)
-        </span>
-      </button>
-    </div>
+    <nav className="lg-segmented overflow-x-auto" aria-label="Editor sections">
+      {tabs.map((tab) => {
+        const isActive = activeTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            className={`nav-tab-pill ${isActive ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            <i className={`${tab.icon} text-[11px] ${isActive ? 'lg-text-accent' : ''}`}></i>
+            <span className="hidden sm:inline">{tab.fullLabel}</span>
+            <span className="sm:hidden">{tab.label}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }
-

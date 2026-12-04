@@ -7,25 +7,68 @@ export default function PhoneToolbar() {
   const { appSettings, updateSettings } = useSchedule();
 
   return (
-    <>
-      {/* Responsive Phone Control Toolbar */}
-      <div className="w-full max-w-[360px] flex items-center justify-between px-3 py-1.5 mb-2.5 rounded-full bg-slate-950/60 border border-white/10 text-xs text-slate-300 backdrop-blur-md">
-        <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
-          <i className="fa-solid fa-mobile-screen text-sky-400"></i> Preview Scale:
-        </span>
+    <div className="w-full max-w-[380px] space-y-2 mb-2.5">
+      {/* Liquid Glass Preview Controls Pill */}
+      <div
+        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl border backdrop-blur-xl"
+        style={{
+          background: 'var(--lg-surface-solid)',
+          borderColor: 'var(--lg-border)',
+          boxShadow: 'var(--lg-shadow-sm), inset 0 1px 0 var(--lg-specular-top)',
+        }}
+      >
+        <div className="flex items-center gap-1.5">
+          <i className="fa-solid fa-mobile-screen lg-text-accent text-xs"></i>
+          <span className="text-[11px] font-semibold lg-text-secondary">1080×2412</span>
+        </div>
+
         <div className="flex items-center gap-1">
+          {/* Quick Clock Toggle */}
+          <button
+            type="button"
+            onClick={() => updateSettings({ showClockOverlay: !appSettings.showClockOverlay }, { skipHistory: true })}
+            className="px-2 py-1 rounded-lg text-[10.5px] font-semibold transition-all border"
+            style={{
+              background: appSettings.showClockOverlay ? 'var(--lg-accent-soft)' : 'transparent',
+              borderColor: appSettings.showClockOverlay ? 'var(--lg-accent-border)' : 'transparent',
+              color: appSettings.showClockOverlay ? 'var(--lg-accent-text)' : 'var(--lg-text-muted)',
+            }}
+            title="Toggle Lock Screen Clock overlay"
+          >
+            <i className="fa-regular fa-clock"></i>
+          </button>
+
+          {/* Quick Safe Zones Toggle */}
+          <button
+            type="button"
+            onClick={() => updateSettings({ showSafeZoneGuides: !appSettings.showSafeZoneGuides }, { skipHistory: true })}
+            className="px-2 py-1 rounded-lg text-[10.5px] font-semibold transition-all border"
+            style={{
+              background: appSettings.showSafeZoneGuides ? 'var(--lg-accent-soft)' : 'transparent',
+              borderColor: appSettings.showSafeZoneGuides ? 'var(--lg-accent-border)' : 'transparent',
+              color: appSettings.showSafeZoneGuides ? 'var(--lg-accent-text)' : 'var(--lg-text-muted)',
+            }}
+            title="Toggle Safe Zone Guides"
+          >
+            <i className="fa-solid fa-border-none"></i>
+          </button>
+
+          <span className="w-px h-3.5 mx-0.5" style={{ background: 'var(--lg-border)' }} />
+
+          {/* Preview Scale Buttons */}
           {SCALES.map((scale) => {
             const isSelected = (appSettings.previewScale || 100) === scale;
             return (
               <button
                 key={scale}
                 type="button"
-                onClick={() => updateSettings({ previewScale: scale })}
-                className={`preview-scale-btn px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
-                  isSelected
-                    ? 'bg-sky-500/30 text-sky-300 border border-sky-400/40'
-                    : 'text-slate-400'
-                }`}
+                onClick={() => updateSettings({ previewScale: scale }, { skipHistory: true })}
+                className="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold transition-all border"
+                style={{
+                  background: isSelected ? 'var(--lg-accent-soft)' : 'transparent',
+                  borderColor: isSelected ? 'var(--lg-accent-border)' : 'transparent',
+                  color: isSelected ? 'var(--lg-accent-text)' : 'var(--lg-text-muted)',
+                }}
               >
                 {scale}%
               </button>
@@ -34,12 +77,11 @@ export default function PhoneToolbar() {
         </div>
       </div>
 
-      {/* Interactive helper hint */}
-      <div className="glass-panel-subtle px-3.5 py-1.5 rounded-full mb-3 flex items-center gap-2 text-[11px] text-sky-300">
-        <i className="fa-solid fa-arrow-pointer text-xs"></i>
-        <span>Interactive: Click class to edit &bull; Drag photo to pan</span>
+      {/* Subtle Direct-Manipulation Hint */}
+      <div className="flex items-center justify-center gap-2 text-[10.5px] lg-text-muted px-2">
+        <i className="fa-solid fa-hand-pointer lg-text-accent text-[10px]"></i>
+        <span>Click class to edit &bull; Drag header, notes, or photo to reposition</span>
       </div>
-    </>
+    </div>
   );
 }
-
