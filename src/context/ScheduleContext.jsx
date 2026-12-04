@@ -5,6 +5,7 @@ import {
   CUSTOM_THEMES_KEY,
   USER_PRESETS_KEY,
   DAYS_OF_WEEK,
+  CLOCK_SAFE_TOP,
   DEFAULT_SETTINGS,
   SECTION_DEFAULT_KEYS,
 } from '../constants/config';
@@ -77,6 +78,10 @@ function loadInitialSettings() {
         merged.bgMode = 'photo';
         merged.bgOverlayEnabled = true;
       }
+      // The header is now locked & centered: migrate any previously dragged position so it
+      // can never overlap the lock-screen clock or sit off-center.
+      merged.headerTopOffset = Math.max(CLOCK_SAFE_TOP, Number(merged.headerTopOffset) || 190);
+      merged.headerOffsetX = 0;
       return merged;
     }
   } catch (e) {

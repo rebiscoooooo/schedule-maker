@@ -1295,6 +1295,56 @@ select.lg-input option {
     position: relative;
 }
 
+/* ==========================================================================
+   AUTO DENSITY LEVELS (chosen by src/utils/fitCards.js so every class always fits
+   above the lock-screen buttons without shrinking into unreadable text)
+   ========================================================================== */
+.cards-container,
+.cards-container[data-density='normal'] {
+    --d-font: 1;
+    --d-pad: 1;
+    --d-padx: 1;
+    --d-gap: 1;
+    --d-row-py: 5px;
+    --d-pill-h: 18px;
+    --d-title-fs: 11px;
+    --d-title-mb: 6px;
+    --d-title-pb: 5px;
+}
+.cards-container[data-density='snug'] {
+    --d-font: 0.96;
+    --d-pad: 0.86;
+    --d-padx: 0.96;
+    --d-gap: 0.75;
+    --d-row-py: 3.5px;
+    --d-pill-h: 17px;
+    --d-title-fs: 10.5px;
+    --d-title-mb: 5px;
+    --d-title-pb: 4px;
+}
+.cards-container[data-density='compact'] {
+    --d-font: 0.9;
+    --d-pad: 0.72;
+    --d-padx: 0.92;
+    --d-gap: 0.6;
+    --d-row-py: 2.5px;
+    --d-pill-h: 16px;
+    --d-title-fs: 10px;
+    --d-title-mb: 4px;
+    --d-title-pb: 3px;
+}
+.cards-container[data-density='ultra'] {
+    --d-font: 0.84;
+    --d-pad: 0.6;
+    --d-padx: 0.88;
+    --d-gap: 0.5;
+    --d-row-py: 1.5px;
+    --d-pill-h: 15px;
+    --d-title-fs: 9.5px;
+    --d-title-mb: 3px;
+    --d-title-pb: 2px;
+}
+
 .cards-container.layout-two-column {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1315,7 +1365,7 @@ select.lg-input option {
     -webkit-backdrop-filter: blur(var(--card-blur, 24px)) saturate(165%) brightness(var(--card-surface-brightness, 100%));
     border: var(--card-border-thickness, 1px) solid var(--card-border-color, rgba(255, 255, 255, 0.14));
     border-radius: var(--card-radius, 18px);
-    padding: var(--card-pad-y, 10px) var(--card-pad-x, 14px);
+    padding: calc(var(--card-pad-y, 10px) * var(--d-pad, 1)) calc(var(--card-pad-x, 14px) * var(--d-padx, 1));
     box-shadow: var(--card-box-shadow, 0 8px 24px rgba(0, 0, 0, 0.35));
     width: calc(var(--cards-width-pct, 93%) );
     max-width: 344px;
@@ -1366,14 +1416,14 @@ select.lg-input option {
 }
 
 .day-title {
-    font-size: 11px;
+    font-size: var(--d-title-fs, 11px);
     font-weight: 700;
-    margin-bottom: 6px;
+    margin-bottom: var(--d-title-mb, 6px);
     color: var(--day-title-color, #7d8fa6);
     text-transform: uppercase;
     letter-spacing: 2px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding-bottom: 5px;
+    padding-bottom: var(--d-title-pb, 5px);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1383,13 +1433,14 @@ select.lg-input option {
     display: none !important;
 }
 
+/* Fixed-width time column => subject text starts at the EXACT same x on every row & every card */
 .class-row {
     display: grid;
-    grid-template-columns: minmax(65px, auto) 1fr minmax(50px, auto);
+    grid-template-columns: calc(var(--time-font-size, 9px) * 8.8 * var(--d-font, 1)) minmax(0, 1fr) auto;
     align-items: center;
-    padding: 5px 2px;
+    padding: var(--d-row-py, 5px) 2px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    gap: 10px;
+    gap: calc(10px * var(--d-font, 1));
     cursor: pointer;
     border-radius: 8px;
     transition: background-color 0.18s ease;
@@ -1412,6 +1463,11 @@ select.lg-input option {
     padding: 6px 4px;
 }
 
+.card-layout-stacked .class-time {
+    width: auto;
+    padding: 0 7px;
+}
+
 .card-layout-stacked .class-row-meta {
     display: flex;
     align-items: center;
@@ -1431,17 +1487,19 @@ select.lg-input option {
 
 /* Compact Card Layout Variant */
 .card-layout-compact .class-row {
-    padding: 3px 2px;
+    padding: calc(var(--d-row-py, 5px) * 0.6) 2px;
     gap: 6px;
 }
 
 .class-time {
     font-family: var(--time-font, 'Plus Jakarta Sans', sans-serif);
-    font-size: var(--time-font-size, 9px);
+    font-size: calc(var(--time-font-size, 9px) * var(--d-font, 1));
     font-weight: var(--time-font-weight, 600);
     color: var(--time-color, #cbd5e1);
     background: var(--time-badge-bg, rgba(4, 9, 20, 0.65));
-    padding: 0 7px;
+    width: 100%;
+    min-width: 0;
+    padding: 0 2px;
     border-radius: 6px;
     text-align: center;
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1451,14 +1509,14 @@ select.lg-input option {
     align-items: center;
     justify-content: center;
     line-height: 1;
-    height: 18px;
+    height: var(--d-pill-h, 18px);
     box-sizing: border-box;
 }
 
 .class-subject {
     font-family: var(--subject-font, 'Plus Jakarta Sans', sans-serif);
     font-weight: var(--subject-font-weight, 700);
-    font-size: var(--subject-font-size, 10px);
+    font-size: calc(var(--subject-font-size, 10px) * var(--d-font, 1));
     color: var(--subject-color, #ffffff);
     white-space: normal;
     word-break: break-word;
@@ -1469,7 +1527,7 @@ select.lg-input option {
 .class-room {
     font-family: 'Montserrat', sans-serif;
     font-weight: 500;
-    font-size: var(--room-font-size, 9px);
+    font-size: calc(var(--room-font-size, 9px) * var(--d-font, 1));
     color: var(--room-color, #64748b);
     text-align: right;
     white-space: normal;
@@ -1480,43 +1538,17 @@ select.lg-input option {
     border: none;
 }
 
-/* Compact Auto-Mode (when 6+ subjects in a day) */
-.compact-mode {
-    padding: 6px 9px;
-    border-radius: 13px;
-}
-
-.compact-mode .day-title {
-    font-size: 9.5px;
-    margin-bottom: 3px;
-    padding-bottom: 2px;
-}
-
-.compact-mode .class-row {
-    padding: 3px 3px;
-    grid-template-columns: minmax(60px, auto) 1fr minmax(46px, auto);
-    gap: 6px;
-}
-
-.compact-mode .class-time {
-    font-size: 8px;
-    padding: 0 5px;
-    height: 16px;
-}
-
-.compact-mode .class-subject {
-    font-size: 8.8px;
-}
-
-.compact-mode .class-room {
-    font-size: 8px;
-}
-
 /* Two-column compact rows */
 .layout-two-column .class-row {
     grid-template-columns: 1fr;
     gap: 2px;
     padding: 4px 2px;
+}
+
+.layout-two-column .class-time {
+    width: auto;
+    justify-self: start;
+    padding: 0 7px;
 }
 
 .layout-two-column .class-room {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useSchedule } from '../../../context/ScheduleContext';
-import { DEFAULT_SETTINGS, FONT_OPTIONS } from '../../../constants/config';
+import { CLOCK_SAFE_TOP, DEFAULT_SETTINGS, FONT_OPTIONS } from '../../../constants/config';
 import {
   StudioAccordion,
   StudioColorPicker,
@@ -112,10 +112,10 @@ export default function StudioLayoutSection() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <StudioSlider
-                label="Header Top Pos"
-                value={appSettings.headerTopOffset ?? 190}
+                label="Header Top (clock-safe)"
+                value={Math.max(CLOCK_SAFE_TOP, appSettings.headerTopOffset ?? 190)}
                 defaultValue={DEFAULT_SETTINGS.headerTopOffset}
-                min={36}
+                min={CLOCK_SAFE_TOP}
                 max={280}
                 step={2}
                 unit="px"

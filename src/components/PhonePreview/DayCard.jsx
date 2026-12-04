@@ -8,7 +8,6 @@ export default function DayCard({ day, items }) {
 
   if (!items || items.length === 0) return null;
 
-  const isAutoCompact = items.length >= 6 || appSettings.scheduleLayout === 'compact-stack';
   const layoutClass = `card-layout-${appSettings.cardLayout || 'classic'}`;
   const glowClass =
     appSettings.cardGlow && appSettings.cardGlow !== 'default' ? `glow-${appSettings.cardGlow}` : '';
@@ -19,7 +18,7 @@ export default function DayCard({ day, items }) {
   return (
     <div
       id={`card-${day}`}
-      className={`day-card ${isAutoCompact ? 'compact-mode' : ''} ${layoutClass} ${glowClass}`}
+      className={`day-card ${layoutClass} ${glowClass}`}
       style={{ display: 'block', ...cardStyle }}
     >
       {/* Liquid Glass Specular Refraction Sheen */}

@@ -25,6 +25,7 @@
 import html2canvas from 'html2canvas';
 import confetti from 'canvas-confetti';
 import { HD_WALLPAPER_CONFIG } from '../constants/config';
+import { fitCardsToBody } from './fitCards';
 import { computeOverlayBackground, hexToRgba } from './styleEngine';
 
 export const EXPORT_FORMATS = [
@@ -1297,9 +1298,19 @@ async function renderNativeForegroundCanvas(
     cloneContentBody.style.height = `${origContentBody.offsetHeight}px`;
   }
 
+  // Inherit the page's base typography (Tailwind sets html line-height: 1.5). Inside an SVG <foreignObject>
+  // nothing is inherited from <body>, so without this every un-styled text line (e.g. day titles) would be
+  // 20% shorter than in the live preview and cards would drift out of alignment.
+  const bodyFontPx = parseFloat(bodyComputed.fontSize) || 16;
+  const bodyLineRatio = (() => {
+    const lh = parseFloat(bodyComputed.lineHeight);
+    if (Number.isNaN(lh) || !bodyFontPx) return 1.5;
+    return Math.round((lh / bodyFontPx) * 1000) / 1000;
+  })();
+
   const wrapperShell = document.createElement('div');
   wrapperShell.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  wrapperShell.style.cssText = `${rootVars} width:${baseWidth}px; height:${baseHeight}px; margin:0; padding:0; overflow:hidden; background:transparent; font-family:${bodyComputed.fontFamily}; color:${bodyComputed.color}; -webkit-font-smoothing:antialiased;`;
+  wrapperShell.style.cssText = `${rootVars} width:${baseWidth}px; height:${baseHeight}px; margin:0; padding:0; overflow:hidden; background:transparent; font-family:${bodyComputed.fontFamily}; font-size:${bodyFontPx}px; line-height:${bodyLineRatio}; font-weight:${bodyComputed.fontWeight}; letter-spacing:${bodyComputed.letterSpacing}; color:${bodyComputed.color}; -webkit-font-smoothing:antialiased; box-sizing:border-box;`;
 
   const mockupShell = document.createElement('div');
   mockupShell.className = 'phone-mockup';
@@ -1348,6 +1359,198 @@ async function renderNativeForegroundCanvas(
   return canvas;
 }
 
+// ----------------------------------------------------------------------------
+// NATIVE-QUALITY TEXT OVERLAY (glyph positions come straight from the DOM layout)
+// ----------------------------------------------------------------------------
+
+function parseCssColor(str) {
+  if (!str) return null;
+  if (str === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  const m = str.match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.%]+))?\s*\)/i);
+  if (!m) return null;
+  let a = 1;
+  if (m[4] !== undefined) {
+    a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  }
+  return { r: Math.round(+m[1]), g: Math.round(+m[2]), b: Math.round(+m[3]), a };
+}
+
+function splitTopLevelCommas(str) {
+  const parts = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of str) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+function parseTextShadows(str) {
+  if (!str || str === 'none') return [];
+  return splitTopLevelCommas(str)
+    .map((part) => {
+      const colorMatch = part.match(/rgba?\([^)]*\)/i);
+      const color = colorMatch ? colorMatch[0] : 'rgba(0,0,0,0.5)';
+      const nums = part
+        .replace(color, '')
+        .trim()
+        .split(/\s+/)
+        .map((n) => parseFloat(n))
+        .filter((n) => !Number.isNaN(n));
+      return { color, x: nums[0] || 0, y: nums[1] || 0, blur: nums[2] || 0 };
+    })
+    .filter((s) => s.x !== 0 || s.y !== 0 || s.blur !== 0);
+}
+
+function accumulatedScaleAndOpacity(el, root) {
+  let scale = 1;
+  let opacity = 1;
+  for (let n = el; n; n = n.parentElement) {
+    const cs = window.getComputedStyle(n);
+    const o = parseFloat(cs.opacity);
+    if (!Number.isNaN(o)) opacity *= o;
+    if (cs.transform && cs.transform !== 'none') {
+      try {
+        const m = new DOMMatrixReadOnly(cs.transform);
+        scale *= Math.hypot(m.a, m.b) || 1;
+      } catch {
+        // Ignore unparsable transform
+      }
+    }
+    if (n === root) break;
+  }
+  return { scale, opacity };
+}
+
+function collectTextRuns(root, scaleFactor) {
+  const rootRect = root.getBoundingClientRect();
+  const measureCanvas = document.createElement('canvas');
+  const measureCtx = measureCanvas.getContext('2d');
+  const range = document.createRange();
+  const runs = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+
+  let node = walker.nextNode();
+  while (node) {
+    const raw = node.nodeValue || '';
+    const parent = node.parentElement;
+    if (raw.trim() && parent) {
+      const cs = window.getComputedStyle(parent);
+      const color = parseCssColor(cs.color);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden' && color && color.a > 0) {
+        const { scale, opacity } = accumulatedScaleAndOpacity(parent, root);
+        if (opacity > 0) {
+          const fontPx = parseFloat(cs.fontSize) * scale * scaleFactor;
+          const font = `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`;
+          measureCtx.font = font;
+          const transformMode = cs.textTransform;
+          const glyphs = [];
+          let idx = 0;
+          for (const ch of raw) {
+            if (!/\s/.test(ch)) {
+              range.setStart(node, idx);
+              range.setEnd(node, idx + ch.length);
+              const r = range.getBoundingClientRect();
+              if (r.width > 0 || r.height > 0) {
+                const drawCh =
+                  transformMode === 'uppercase'
+                    ? ch.toUpperCase()
+                    : transformMode === 'lowercase'
+                    ? ch.toLowerCase()
+                    : ch;
+                const m = measureCtx.measureText(drawCh);
+                const asc = m.fontBoundingBoxAscent ?? fontPx * 0.8;
+                const desc = m.fontBoundingBoxDescent ?? fontPx * 0.2;
+                const rectH = r.height * scaleFactor;
+                glyphs.push({
+                  ch: drawCh,
+                  x: (r.left - rootRect.left) * scaleFactor,
+                  y: (r.top - rootRect.top) * scaleFactor + (rectH - (asc + desc)) / 2 + asc,
+                });
+              }
+            }
+            idx += ch.length;
+          }
+
+          if (glyphs.length > 0) {
+            const shadowScale = scale * scaleFactor;
+            runs.push({
+              font,
+              color,
+              opacity,
+              glyphs,
+              shadows: parseTextShadows(cs.textShadow).map((s) => ({
+                color: s.color,
+                x: s.x * shadowScale,
+                y: s.y * shadowScale,
+                blur: s.blur * shadowScale,
+              })),
+            });
+          }
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+  releaseCanvas(measureCanvas);
+  return runs;
+}
+
+function hideTextForBoxPass(root) {
+  const all = [root, ...root.querySelectorAll('*')];
+  for (const el of all) {
+    el.style.setProperty('color', 'transparent', 'important');
+    el.style.setProperty('text-shadow', 'none', 'important');
+    el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
+  }
+}
+
+function drawTextRuns(ctx, runs) {
+  // Shadows are drawn by placing the glyph far off-canvas and offsetting its shadow back in place,
+  // so semi-transparent text never gets double-painted edges.
+  const OFFSET = 4000;
+  ctx.save();
+  // html2canvas leaves its own scale()/translate() on the context — always draw in raw canvas pixels
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+
+  for (const run of runs) {
+    ctx.font = run.font;
+    ctx.globalAlpha = Math.max(0, Math.min(1, run.opacity));
+
+    for (let i = run.shadows.length - 1; i >= 0; i--) {
+      const sh = run.shadows[i];
+      ctx.save();
+      ctx.shadowColor = sh.color;
+      ctx.shadowBlur = sh.blur;
+      ctx.shadowOffsetX = sh.x + OFFSET;
+      ctx.shadowOffsetY = sh.y;
+      ctx.fillStyle = '#000000';
+      for (const g of run.glyphs) {
+        ctx.fillText(g.ch, g.x - OFFSET, g.y);
+      }
+      ctx.restore();
+    }
+
+    ctx.fillStyle = `rgba(${run.color.r}, ${run.color.g}, ${run.color.b}, ${run.color.a})`;
+    for (const g of run.glyphs) {
+      ctx.fillText(g.ch, g.x, g.y);
+    }
+  }
+
+  ctx.restore();
+}
+
 async function renderHtml2CanvasForeground(
   stagedClone,
   appSettings,
@@ -1385,49 +1588,16 @@ async function renderHtml2CanvasForeground(
       el.style.setProperty('box-shadow', 'none', 'important');
     });
 
-  // Compensate html2canvas's downward text baseline offset inside fixed-height .class-time pills
-  stagedClone.querySelectorAll('.class-time').forEach((pill) => {
-    pill.style.paddingBottom = '3px';
-  });
-
-  // Calibrate Great Vibes / Alex Brush cursive ascent/descent metrics for html2canvas
-  // while preserving the exact total header height so cards stay at identical Y coordinates over photos!
-  const isClassicScript =
-    (appSettings?.headerScheduleFont || "'Great Vibes', cursive").includes('Great Vibes') ||
-    (appSettings?.headerScheduleFont || '').includes('Alex Brush');
-  if (isClassicScript) {
-    const schedSize = appSettings?.headerScheduleSize ?? 84;
-    const clonedHeader = stagedClone.querySelector('.schedule-header');
-    const clonedClass = stagedClone.querySelector('.header-class');
-    const clonedSchedule = stagedClone.querySelector('.header-schedule');
-    const clonedSemester = stagedClone.querySelector('.header-semester');
-    const prevHeaderHeight = clonedHeader ? clonedHeader.getBoundingClientRect().height : 0;
-
-    if (clonedClass) {
-      clonedClass.style.marginBottom = `${-Math.round(schedSize * 0.6)}px`;
-    }
-    if (clonedSchedule) {
-      clonedSchedule.style.lineHeight = '1.05';
-    }
-    if (clonedSemester) {
-      clonedSemester.style.marginTop = `${Math.round(schedSize * 0.34)}px`;
-    }
-
-    // Compensate any slight header height delta so cards remain pixel-aligned over custom photos
-    if (clonedHeader && prevHeaderHeight > 0) {
-      const nextHeaderHeight = clonedHeader.getBoundingClientRect().height;
-      const deltaH = nextHeaderHeight - prevHeaderHeight;
-      if (Math.abs(deltaH) > 0.5) {
-        const curMarginBottom = parseFloat(window.getComputedStyle(clonedHeader).marginBottom) || 14;
-        clonedHeader.style.marginBottom = `${Math.max(0, curMarginBottom - deltaH)}px`;
-      }
-    }
-  }
-
   await new Promise((r) => setTimeout(r, 30));
 
   // Measure final settled card & pill rects right before capture so frosted glass aligns sub-pixel!
   const settledSurfaces = measureGlassSurfaces(stagedClone, scaleFactor);
+
+  // TEXT IS NEVER RENDERED BY html2canvas (its baseline math is off by 2-4px for web fonts).
+  // Instead we read the browser's own glyph positions from the live DOM layout (so the header lockup,
+  // time pills, subjects & rooms are pixel-identical to the preview) and paint them natively on canvas.
+  const textRuns = collectTextRuns(stagedClone, scaleFactor);
+  hideTextForBoxPass(stagedClone);
 
   const rendered = await html2canvas(stagedClone, {
     width: baseWidth,
@@ -1445,19 +1615,21 @@ async function renderHtml2CanvasForeground(
     logging: false,
   });
 
-  if (rendered.width === targetWidth && rendered.height === targetHeight) {
-    return { canvas: rendered, surfaces: settledSurfaces };
+  let outCanvas = rendered;
+  if (rendered.width !== targetWidth || rendered.height !== targetHeight) {
+    const exact = document.createElement('canvas');
+    exact.width = targetWidth;
+    exact.height = targetHeight;
+    const eCtx = exact.getContext('2d');
+    eCtx.imageSmoothingEnabled = true;
+    eCtx.imageSmoothingQuality = 'high';
+    eCtx.drawImage(rendered, 0, 0, targetWidth, targetHeight);
+    releaseCanvas(rendered);
+    outCanvas = exact;
   }
 
-  const exact = document.createElement('canvas');
-  exact.width = targetWidth;
-  exact.height = targetHeight;
-  const eCtx = exact.getContext('2d');
-  eCtx.imageSmoothingEnabled = true;
-  eCtx.imageSmoothingQuality = 'high';
-  eCtx.drawImage(rendered, 0, 0, targetWidth, targetHeight);
-  releaseCanvas(rendered);
-  return { canvas: exact, surfaces: settledSurfaces };
+  drawTextRuns(outCanvas.getContext('2d'), textRuns);
+  return { canvas: outCanvas, surfaces: settledSurfaces };
 }
 
 // ============================================================================
@@ -1491,8 +1663,16 @@ export async function generateHDWallpaperCanvas(appSettings, options = {}) {
       ? appSettings.bgSolidColor
       : cfg.dimensions.backgroundColor || '#020617';
 
-  // On iOS / Safari / WebKit / In-App WebViews, always use calibrated offscreen foreground
-  const useOffscreenFirst = forceOffscreen || isSafariBrowser() || isIOSDevice() || isInAppBrowser();
+  // On iOS / Safari / WebKit / In-App WebViews, always use calibrated offscreen foreground.
+  // Add ?engine=safe to the URL to force this renderer on any browser (debug / last-resort fallback).
+  let forceSafeEngine = false;
+  try {
+    forceSafeEngine = new URLSearchParams(window.location.search).get('engine') === 'safe';
+  } catch {
+    forceSafeEngine = false;
+  }
+  const useOffscreenFirst =
+    forceOffscreen || forceSafeEngine || isSafariBrowser() || isIOSDevice() || isInAppBrowser();
 
   // Mount an isolated 1:1 unscaled clone offscreen to measure exact card/pill rects
   // (immune to mobile preview scaling, scrollY, and media-query transforms!)
@@ -1548,19 +1728,16 @@ export async function generateHDWallpaperCanvas(appSettings, options = {}) {
     // Allow browser layout to settle at exact 1:1 360x804
     await new Promise((r) => setTimeout(r, 40));
 
-    // Re-verify auto-fit cards scale on the unscaled 360x804 flex container (accounting for paddingBottom!)
+    // Re-run the SAME density + scale auto-fit as the live preview on the unscaled 360x804 flex container
     const stagedBody = stagedClone.querySelector('.content-body');
     if (stagedBody && stagedCardsContainer) {
-      const offsetX = appSettings?.cardsOffsetX ?? 0;
-      const offsetY = appSettings?.cardsOffsetY ?? 0;
-      stagedCardsContainer.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(1)`;
-      const padBottom = parseFloat(window.getComputedStyle(stagedBody).paddingBottom) || 0;
-      const availableHeight = stagedBody.clientHeight - padBottom - Math.max(0, offsetY);
-      const contentHeight = stagedCardsContainer.scrollHeight;
-      if (contentHeight > availableHeight && availableHeight > 80) {
-        const scaleRatio = Math.max(0.55, Math.min(1, (availableHeight / contentHeight) * 0.98));
-        stagedCardsContainer.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scaleRatio})`;
-      }
+      fitCardsToBody({
+        bodyEl: stagedBody,
+        cardsEl: stagedCardsContainer,
+        offsetX: appSettings?.cardsOffsetX ?? 0,
+        offsetY: appSettings?.cardsOffsetY ?? 0,
+        minLevel: appSettings?.scheduleLayout === 'compact-stack' ? 'compact' : 'normal',
+      });
     }
 
     // Measure exact card & pill rectangles for true Retina Liquid Glass backdrop-blur

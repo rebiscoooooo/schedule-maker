@@ -5,6 +5,10 @@ export const USER_PRESETS_KEY = 'schedule_maker_v3_user_presets';
 
 export const DAYS_OF_WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
+// iOS lock-screen clock + date + widget row occupies the top of the wallpaper (~0–178px of 804).
+// The schedule header is never allowed above this line so it can never overlap the clock.
+export const CLOCK_SAFE_TOP = 180;
+
 export const TINT_COLORS = {
   midnight: [2, 6, 23],
   plum: [30, 8, 48],

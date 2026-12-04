@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useSchedule } from '../../context/ScheduleContext';
 import { DAYS_OF_WEEK } from '../../constants/config';
+import { fitCardsToBody } from '../../utils/fitCards';
 import {
   computeOverlayBackground,
   computePhotoFilter,
@@ -59,32 +60,34 @@ export default function PhoneMockup() {
   const bgMode = appSettings.bgMode || (appSettings.customBg ? 'photo' : 'theme');
   const showCustomPhoto = bgMode === 'photo' && Boolean(appSettings.customBg);
 
-  // Auto-fit cards-container scale inside content-body so nothing ever clips
+  // Auto-fit cards: tighten density first (normal -> snug -> compact -> ultra), then gentle scale,
+  // so every class fits above the lock-screen buttons and never overlaps the header / clock.
   const triggerAutoAdjust = useCallback(() => {
-    if (!contentBodyRef.current || !cardsContainerRef.current) return;
-    const cardsEl = cardsContainerRef.current;
-    const bodyEl = contentBodyRef.current;
-
-    const offsetX = appSettings.cardsOffsetX ?? 0;
-    const offsetY = appSettings.cardsOffsetY ?? 0;
-    cardsEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(1)`;
-
-    const timer = setTimeout(() => {
+    const run = () => {
       if (!contentBodyRef.current || !cardsContainerRef.current) return;
-      const padBottom = parseFloat(window.getComputedStyle(bodyEl).paddingBottom) || 0;
-      const availableHeight = bodyEl.clientHeight - padBottom - Math.max(0, offsetY);
-      const contentHeight = cardsEl.scrollHeight;
+      fitCardsToBody({
+        bodyEl: contentBodyRef.current,
+        cardsEl: cardsContainerRef.current,
+        offsetX: appSettings.cardsOffsetX ?? 0,
+        offsetY: appSettings.cardsOffsetY ?? 0,
+        minLevel: appSettings.scheduleLayout === 'compact-stack' ? 'compact' : 'normal',
+      });
+    };
 
-      if (contentHeight > availableHeight && availableHeight > 80) {
-        const scaleRatio = Math.max(0.55, Math.min(1, (availableHeight / contentHeight) * 0.98));
-        cardsEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scaleRatio})`;
-      } else {
-        cardsEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(1)`;
-      }
-    }, 24);
+    run();
+    const timer = setTimeout(run, 40);
+    let cancelled = false;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) run();
+      });
+    }
 
-    return () => clearTimeout(timer);
-  }, [appSettings.cardsOffsetX, appSettings.cardsOffsetY]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [appSettings.cardsOffsetX, appSettings.cardsOffsetY, appSettings.scheduleLayout]);
 
   useEffect(() => {
     const cleanup = triggerAutoAdjust();
@@ -465,7 +468,7 @@ export default function PhoneMockup() {
               <div
                 ref={cardsContainerRef}
                 className={`cards-container ${layoutClass}`}
-                style={{ gap: `${appSettings.cardSpacing ?? 8}px` }}
+                style={{ gap: `calc(${appSettings.cardSpacing ?? 8}px * var(--d-gap, 1))` }}
               >
                 {totalSubjectCount === 0 && <EmptyState />}
                 {DAYS_OF_WEEK.map((day) => (

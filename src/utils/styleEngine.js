@@ -161,7 +161,6 @@ export function computeDayCardStyles(appSettings, day) {
     WebkitBackdropFilter: blur > 0 ? `blur(${blur}px) saturate(165%) brightness(${brightness}%)` : 'none',
     border: borderThickness > 0 ? `${borderThickness}px solid ${hexToRgba(borderHex, borderOpacity, [255, 255, 255])}` : 'none',
     borderRadius: `${radius}px`,
-    padding: `${appSettings.cardPaddingY ?? 10}px ${appSettings.cardPaddingX ?? 14}px`,
     boxShadow: shadows.length > 0 ? shadows.join(', ') : 'none',
     width: `${appSettings.cardsWidthPercent ?? 93}%`,
     textAlign: appSettings.cardTextAlign || 'left',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSchedule } from '../../context/ScheduleContext';
+import { CLOCK_SAFE_TOP } from '../../constants/config';
 import { computeTextShadow, getFormattedCurrentDate, hexToRgba } from '../../utils/styleEngine';
 
 export default function WallpaperHeader() {
@@ -34,7 +35,7 @@ export default function WallpaperHeader() {
     <div
       className="schedule-header"
       style={{
-        paddingTop: `${appSettings.headerTopOffset ?? 190}px`,
+        paddingTop: `${Math.max(CLOCK_SAFE_TOP, appSettings.headerTopOffset ?? 190)}px`,
         marginBottom: `${appSettings.headerGap ?? 14}px`,
         alignItems,
         textAlign: align,
