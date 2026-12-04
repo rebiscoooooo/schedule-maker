@@ -39,14 +39,17 @@ export default function Header() {
       <div className="flex items-center gap-3.5 w-full sm:w-auto justify-between sm:justify-start">
         <div className="flex items-center gap-3">
           <div
-            className="w-11 h-11 rounded-[15px] flex items-center justify-center shrink-0 relative overflow-hidden"
+            className="w-11 h-11 rounded-[14px] shrink-0 relative overflow-hidden transition-transform duration-300 hover:scale-105"
             style={{
-              background: 'linear-gradient(155deg, rgba(56, 189, 248, 0.28) 0%, rgba(10, 132, 255, 0.16) 100%)',
-              border: '1px solid var(--lg-accent-border)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 20px -6px rgba(10, 132, 255, 0.35)',
+              border: '1px solid var(--lg-border-strong)',
+              boxShadow: '0 8px 20px -6px rgba(10, 132, 255, 0.4), inset 0 1px 0 rgba(255,255,255,0.45)',
             }}
           >
-            <i className="fa-solid fa-mobile-screen-button text-lg lg-text-accent"></i>
+            <img
+              src="/logo.png"
+              alt="JS — Jay Sched Logo"
+              className="w-full h-full object-cover block"
+            />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">

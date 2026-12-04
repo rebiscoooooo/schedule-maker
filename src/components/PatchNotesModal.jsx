@@ -60,13 +60,17 @@ export default function PatchNotesModal() {
         >
           <div className="flex items-center gap-3">
             <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center lg-text-accent shrink-0"
+              className="w-10 h-10 rounded-[13px] overflow-hidden shrink-0"
               style={{
-                background: 'var(--lg-accent-soft)',
-                border: '1px solid var(--lg-accent-border)',
+                border: '1px solid var(--lg-border-strong)',
+                boxShadow: '0 6px 16px -4px rgba(10, 132, 255, 0.35)',
               }}
             >
-              <i className="fa-solid fa-clock-rotate-left text-base"></i>
+              <img
+                src="/logo.png"
+                alt="JS — Jay Sched"
+                className="w-full h-full object-cover block"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
